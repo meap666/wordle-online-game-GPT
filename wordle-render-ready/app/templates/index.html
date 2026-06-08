@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wordle 多人線上猜字遊戲</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Render Ready</p>
+        <h1>Wordle 多人線上猜字遊戲</h1>
+        <p>支援註冊登入、單人模式、限時狂熱賽、同題搶答大亂鬥、排行榜。</p>
+      </div>
+      <div id="userPanel" class="user-panel hidden">
+        <span>目前玩家：<b id="currentUserText"></b></span>
+        <span>總分：<b id="totalScoreText">0</b></span>
+        <button id="logoutBtn" class="ghost">登出</button>
+      </div>
+    </header>
+
+    <section id="authSection" class="card auth-card">
+      <h2>登入 / 註冊</h2>
+      <div class="auth-grid">
+        <label>帳號 <input id="usernameInput" autocomplete="username" placeholder="輸入帳號"></label>
+        <label>密碼 <input id="passwordInput" type="password" autocomplete="current-password" placeholder="輸入密碼"></label>
+      </div>
+      <div class="actions">
+        <button id="loginBtn">登入</button>
+        <button id="registerBtn" class="secondary">註冊</button>
+      </div>
+      <p class="hint">第一次使用請先註冊。部署到 Render 後，所有人用同一個網址就可以連線。</p>
+    </section>
+
+    <main id="mainSection" class="hidden">
+      <nav class="tabs">
+        <button class="tab active" data-tab="singleTab">單人模式</button>
+        <button class="tab" data-tab="multiTab">多人房間</button>
+        <button class="tab" data-tab="leaderTab">排行榜</button>
+        <button class="tab" data-tab="accountTab">個人資料</button>
+      </nav>
+
+      <section id="singleTab" class="tab-pane active">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>單人練習</h2>
+              <p>猜對會 +1 總分，並自動換下一題。</p>
+            </div>
+            <button id="startSingleBtn">開始 / 重新加入單人模式</button>
+          </div>
+          <div id="singleGameMount"></div>
+        </div>
+      </section>
+
+      <section id="multiTab" class="tab-pane">
+        <div class="grid-2">
+          <div class="card">
+            <h2>建立房間</h2>
+            <label>房號 <input id="roomIdInput" placeholder="例如 room01"></label>
+            <label>人數上限
+              <select id="maxPlayersInput">
+                <option>2</option><option>3</option><option>4</option><option>5</option>
+                <option>6</option><option>7</option><option>8</option><option>9</option><option selected>10</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" id="privateRoomInput"> 私人房間（不顯示在公開清單）</label>
+            <button id="createRoomBtn">建立房間</button>
+          </div>
+          <div class="card">
+            <h2>加入房間</h2>
+            <label>房號 <input id="joinRoomInput" placeholder="輸入朋友給你的房號"></label>
+            <button id="joinRoomBtn">加入房間</button>
+            <hr>
+            <div class="section-head compact">
+              <h3>公開房間</h3>
+              <button id="refreshRoomsBtn" class="ghost">重新整理</button>
+            </div>
+            <div id="roomsList" class="rooms-list"></div>
+          </div>
+        </div>
+
+        <div id="waitingRoomCard" class="card hidden">
+          <div class="section-head">
+            <div>
+              <h2>等待房間：<span id="waitingRoomId"></span></h2>
+              <p>房主可以開始遊戲。Frenzy 是各猜各的；Battle 是大家猜同一題。</p>
+            </div>
+            <button id="leaveRoomBtn" class="danger">離開房間</button>
+          </div>
+          <div class="pill-row" id="playersList"></div>
+          <div class="actions">
+            <button id="startFrenzyBtn">開始限時狂熱賽（3 分鐘）</button>
+            <button id="startBattleBtn" class="secondary">開始同題搶答大亂鬥（3 回合）</button>
+          </div>
+        </div>
+
+        <div id="multiGameMount"></div>
+      </section>
+
+      <section id="leaderTab" class="tab-pane">
+        <div class="card">
+          <div class="section-head">
+            <h2>排行榜</h2>
+            <select id="leaderTypeInput">
+              <option value="total_score">總分</option>
+              <option value="frenzy_wins">狂熱賽勝場</option>
+              <option value="battle_wins">大亂鬥勝場</option>
+            </select>
+          </div>
+          <div id="leaderboardList" class="leaderboard"></div>
+        </div>
+      </section>
+
+      <section id="accountTab" class="tab-pane">
+        <div class="card">
+          <h2>個人資料</h2>
+          <div id="accountInfo"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <template id="gameTemplate">
+    <div class="game-card card">
+      <div class="section-head compact">
+        <div>
+          <h2 class="game-title">遊戲中</h2>
+          <p class="game-subtitle"></p>
+        </div>
+        <div class="timer hidden">剩餘：<b class="timerText">--:--</b></div>
+      </div>
+      <div class="scoreboard"></div>
+      <div class="game-message"></div>
+      <div class="board"></div>
+      <div class="guess-line">
+        <input class="guessInput" maxlength="5" placeholder="輸入 5 個英文字母">
+        <button class="guessBtn">Enter</button>
+        <button class="skipBtn ghost">換題</button>
+      </div>
+      <div class="keyboard"></div>
+    </div>
+  </template>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="{{ url_for('static', filename='game.js') }}"></script>
+</body>
+</html>
